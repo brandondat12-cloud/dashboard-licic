@@ -1,0 +1,238 @@
+
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+  .dash{font-family:Arial,sans-serif;max-width:1300px;margin:0 auto}
+  .dash-tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid #378ADD;padding-bottom:4px}
+  .dash-tab{padding:8px 18px;cursor:pointer;border-radius:6px 6px 0 0;font-size:13px;
+             background:#eef4fc;color:#378ADD;font-weight:500;border:1px solid #cde;border-bottom:none}
+  .dash-tab.on{background:#378ADD;color:white}
+  .dash-page{display:none}.dash-page.on{display:block}
+  .dash-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+  .dash-card{background:white;border-radius:8px;padding:14px;text-align:center;
+              box-shadow:0 2px 6px rgba(0,0,0,.1);border-top:4px solid var(--c)}
+  .dash-card .v{font-size:26px;font-weight:bold;color:var(--c)}
+  .dash-card .l{font-size:11px;color:#666;margin-top:4px}
+  .dash-row{display:grid;gap:14px;margin-bottom:14px}
+  .r2{grid-template-columns:1fr 1fr}.r1{grid-template-columns:1fr}
+  .dash-panel{background:white;border-radius:8px;padding:14px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .dash-panel h3{font-size:12px;color:#555;margin-bottom:8px;font-weight:600;text-transform:uppercase}
+  .insight{background:#e8f4fd;border-left:4px solid #378ADD;padding:12px 14px;
+            border-radius:0 6px 6px 0;margin-top:12px;font-size:13px;line-height:1.7}
+  select{padding:6px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;margin-bottom:12px}
+</style>
+
+<div class="dash">
+  <div style="background:linear-gradient(135deg,#1F5C99,#378ADD);color:white;
+              padding:18px;border-radius:10px;text-align:center;margin-bottom:16px">
+    <div style="font-size:18px;font-weight:bold">📊 Evaluación de Satisfacción — LICIC</div>
+    <div style="font-size:12px;opacity:.85;margin-top:4px">
+      Licenciatura en Ingeniería en Ciberseguridad e Infraestructura de Cómputo</div>
+  </div>
+
+  <div class="dash-tabs">
+    <div class="dash-tab on" onclick="gp('r',this)">🏠 Resumen</div>
+    <div class="dash-tab" onclick="gp('i',this)">📋 Ítems</div>
+    <div class="dash-tab" onclick="gp('s',this)">📅 Semestre</div>
+    <div class="dash-tab" onclick="gp('c',this)">🎯 Clúster</div>
+    <div class="dash-tab" onclick="gp('g',this)">🌐 Vista global</div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div id="pr" class="dash-page on">
+    <div class="dash-cards" id="cards"></div>
+    <div class="dash-row r2">
+      <div class="dash-panel"><h3>Media por dimensión</h3><div id="c-med"></div></div>
+      <div class="dash-panel"><h3>Alpha de Cronbach</h3><div id="c-alp"></div></div>
+    </div>
+    <div class="dash-row r2">
+      <div class="dash-panel"><h3>Correlaciones de Spearman</h3><div id="c-cor"></div></div>
+      <div class="dash-panel"><h3>Heatmap semestre × dimensión</h3><div id="c-hsem"></div></div>
+    </div>
+  </div>
+
+  <!-- ÍTEMS -->
+  <div id="pi" class="dash-page">
+    <select id="sel" onchange="ri()">
+      <option>Infraestructura</option><option>Plataformas</option>
+      <option>Personal adm.</option><option>Trámites</option>
+    </select>
+    <div class="dash-row r2">
+      <div class="dash-panel"><h3>Barras divergentes</h3><div id="c-div"></div></div>
+      <div class="dash-panel"><h3>Media por ítem (IC 95%)</h3><div id="c-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- SEMESTRE -->
+  <div id="ps" class="dash-page">
+    <div class="dash-panel"><h3>Medias por semestre</h3><div id="c-sbar"></div></div>
+    <div class="insight" id="ins-s"></div>
+  </div>
+
+  <!-- CLÚSTER -->
+  <div id="pc" class="dash-page">
+    <div class="dash-row r2">
+      <div class="dash-panel"><h3>Perfil por clúster</h3><div id="c-prf"></div></div>
+      <div class="dash-panel"><h3>Heatmap clúster × dimensión</h3><div id="c-hcl"></div></div>
+    </div>
+    <div class="dash-row r2">
+      <div class="dash-panel"><h3>Composición por semestre</h3><div id="c-cmp"></div></div>
+      <div class="dash-panel"><h3>Biplot PCA</h3><div id="c-pca"></div></div>
+    </div>
+    <div class="insight" id="ins-c"></div>
+  </div>
+
+  <!-- GLOBAL -->
+  <div id="pg" class="dash-page">
+    <div class="dash-panel"><h3>Todos los ítems ordenados por media</h3><div id="c-glb"></div></div>
+  </div>
+</div>
+
+<script>
+const D={"n": 85, "sil": 0.268, "desc": {"Infraestructura": {"media": 3.19, "mdn": 3.4, "de": 0.85, "n": 85}, "Plataformas": {"media": 3.61, "mdn": 3.62, "de": 0.67, "n": 85}, "Personal adm.": {"media": 3.36, "mdn": 3.5, "de": 1.05, "n": 85}, "Trámites": {"media": 3.53, "mdn": 3.5, "de": 0.75, "n": 85}}, "alphas": {"Infraestructura": 0.821, "Plataformas": 0.821, "Personal adm.": 0.884, "Trámites": 0.94}, "corr": {"Infraestructura": {"Infraestructura": 1.0, "Plataformas": 0.475, "Personal adm.": 0.348, "Trámites": 0.419}, "Plataformas": {"Infraestructura": 0.475, "Plataformas": 1.0, "Personal adm.": 0.469, "Trámites": 0.732}, "Personal adm.": {"Infraestructura": 0.348, "Plataformas": 0.469, "Personal adm.": 1.0, "Trámites": 0.568}, "Trámites": {"Infraestructura": 0.419, "Plataformas": 0.732, "Personal adm.": 0.568, "Trámites": 1.0}}, "sem_data": [{"semestre": "Segundo", "Infraestructura": 3.53, "Plataformas": 3.88, "Personal adm.": 3.89, "Trámites": 3.77}, {"semestre": "Cuarto", "Infraestructura": 3.15, "Plataformas": 3.59, "Personal adm.": 3.17, "Trámites": 3.41}, {"semestre": "Sexto", "Infraestructura": 2.98, "Plataformas": 3.43, "Personal adm.": 3.12, "Trámites": 3.45}], "perf_data": [{"cluster": 1, "Infraestructura": 3.22, "Plataformas": 3.57, "Personal adm.": 3.44, "Trámites": 3.54, "n": 39, "Media global": 3.44}, {"cluster": 2, "Infraestructura": 3.87, "Plataformas": 4.39, "Personal adm.": 4.16, "Trámites": 4.33, "n": 23, "Media global": 4.19}, {"cluster": 3, "Infraestructura": 2.48, "Plataformas": 2.91, "Personal adm.": 2.43, "Trámites": 2.71, "n": 23, "Media global": 2.63}], "comp_data": [{"cluster": 1, "semestre": "Segundo", "n": 11, "pct": 28.2}, {"cluster": 1, "semestre": "Cuarto", "n": 13, "pct": 33.3}, {"cluster": 1, "semestre": "Sexto", "n": 15, "pct": 38.5}, {"cluster": 2, "semestre": "Segundo", "n": 11, "pct": 47.8}, {"cluster": 2, "semestre": "Cuarto", "n": 5, "pct": 21.7}, {"cluster": 2, "semestre": "Sexto", "n": 7, "pct": 30.4}, {"cluster": 3, "semestre": "Segundo", "n": 3, "pct": 13.0}, {"cluster": 3, "semestre": "Cuarto", "n": 8, "pct": 34.8}, {"cluster": 3, "semestre": "Sexto", "n": 12, "pct": 52.2}], "items_data": {"Infraestructura": [{"item": "Acceso a la RIUV", "media": 2.95, "neg": 40.0, "neu": 15.3, "pos": 44.7}, {"item": "Espacios de estudio", "media": 3.14, "neg": 31.8, "neu": 25.9, "pos": 42.4}, {"item": "Equipo de cómputo", "media": 3.16, "neg": 23.5, "neu": 34.1, "pos": 42.4}, {"item": "Software académico", "media": 3.2, "neg": 20.0, "neu": 42.4, "pos": 37.6}, {"item": "Mantenimiento aulas", "media": 3.51, "neg": 12.9, "neu": 28.2, "pos": 58.8}], "Plataformas": [{"item": "Soporte técnico", "media": 3.18, "neg": 21.2, "neu": 48.2, "pos": 30.6}, {"item": "Eminus", "media": 3.46, "neg": 21.2, "neu": 21.2, "pos": 57.6}, {"item": "Software esp.", "media": 3.53, "neg": 17.6, "neu": 29.4, "pos": 52.9}, {"item": "Bib. Virtual", "media": 3.63, "neg": 10.0, "neu": 30.0, "pos": 60.0}, {"item": "Facilidad sistemas", "media": 3.64, "neg": 10.6, "neu": 29.4, "pos": 60.0}, {"item": "Sin complicaciones", "media": 3.65, "neg": 10.6, "neu": 30.6, "pos": 58.8}, {"item": "MiUV", "media": 3.74, "neg": 7.1, "neu": 25.9, "pos": 67.1}, {"item": "Office 365", "media": 4.03, "neg": 6.6, "neu": 21.1, "pos": 72.4}], "Personal adm.": [{"item": "Trato personal", "media": 3.2, "neg": 27.1, "neu": 27.1, "pos": 45.9}, {"item": "Claridad info.", "media": 3.36, "neg": 17.6, "neu": 36.5, "pos": 45.9}, {"item": "Respeto y amabilidad", "media": 3.39, "neg": 23.5, "neu": 21.2, "pos": 55.3}, {"item": "Disposición dudas", "media": 3.49, "neg": 17.6, "neu": 29.4, "pos": 52.9}], "Trámites": [{"item": "Baja periodo", "media": 3.08, "neg": 16.7, "neu": 52.8, "pos": 30.6}, {"item": "Baja EE", "media": 3.13, "neg": 13.2, "neu": 55.3, "pos": 31.6}, {"item": "Cambio tutor", "media": 3.15, "neg": 9.1, "neu": 60.6, "pos": 30.3}, {"item": "Baja ext.", "media": 3.17, "neg": 13.9, "neu": 52.8, "pos": 33.3}, {"item": "Credencial", "media": 3.37, "neg": 19.6, "neu": 29.4, "pos": 51.0}, {"item": "Movilidad", "media": 3.39, "neg": 5.6, "neu": 61.1, "pos": 33.3}, {"item": "Satisf. tiempos", "media": 3.39, "neg": 21.2, "neu": 30.6, "pos": 48.2}, {"item": "Tiempos adec.", "media": 3.46, "neg": 14.1, "neu": 40.0, "pos": 45.9}, {"item": "Reinscripción", "media": 3.51, "neg": 19.8, "neu": 21.0, "pos": 59.3}, {"item": "Claridad trám.", "media": 3.51, "neg": 14.1, "neu": 28.2, "pos": 57.6}, {"item": "Seguro", "media": 3.55, "neg": 12.5, "neu": 32.8, "pos": 54.7}, {"item": "Constancias", "media": 3.84, "neg": 7.8, "neu": 25.0, "pos": 67.2}]}, "hm_data": [{"semestre": "Segundo", "Infraestructura": 3.53, "Plataformas": 3.88, "Personal adm.": 3.89, "Trámites": 3.77}, {"semestre": "Cuarto", "Infraestructura": 3.15, "Plataformas": 3.59, "Personal adm.": 3.17, "Trámites": 3.41}, {"semestre": "Sexto", "Infraestructura": 2.98, "Plataformas": 3.43, "Personal adm.": 3.12, "Trámites": 3.45}], "pca_data": [{"x": -2.121, "y": 1.046, "cluster": 3}, {"x": -1.193, "y": -0.344, "cluster": 3}, {"x": -0.346, "y": 0.906, "cluster": 1}, {"x": -0.037, "y": 0.43, "cluster": 1}, {"x": 0.312, "y": 0.664, "cluster": 1}, {"x": -0.144, "y": 0.489, "cluster": 1}, {"x": 1.781, "y": 0.17, "cluster": 2}, {"x": 0.539, "y": -1.414, "cluster": 1}, {"x": 1.451, "y": -1.394, "cluster": 2}, {"x": 0.474, "y": -0.065, "cluster": 1}, {"x": 1.865, "y": -0.249, "cluster": 2}, {"x": -1.435, "y": 0.629, "cluster": 3}, {"x": -2.016, "y": 0.875, "cluster": 3}, {"x": -1.374, "y": -0.609, "cluster": 3}, {"x": 1.334, "y": 0.983, "cluster": 2}, {"x": -0.254, "y": -1.032, "cluster": 1}, {"x": -0.083, "y": -0.147, "cluster": 1}, {"x": -1.796, "y": 0.978, "cluster": 3}, {"x": -4.149, "y": -0.22, "cluster": 3}, {"x": -1.155, "y": -0.162, "cluster": 3}, {"x": 0.648, "y": -0.631, "cluster": 1}, {"x": 2.394, "y": 0.021, "cluster": 2}, {"x": -0.441, "y": 0.585, "cluster": 1}, {"x": -0.784, "y": 0.325, "cluster": 1}, {"x": -0.619, "y": 0.266, "cluster": 1}, {"x": 0.156, "y": -0.541, "cluster": 1}, {"x": -0.594, "y": -0.084, "cluster": 1}, {"x": 0.341, "y": 1.257, "cluster": 1}, {"x": -0.326, "y": -0.582, "cluster": 1}, {"x": -0.104, "y": 0.283, "cluster": 1}, {"x": 2.15, "y": -0.13, "cluster": 2}, {"x": -2.878, "y": 0.808, "cluster": 3}, {"x": -1.565, "y": -2.242, "cluster": 3}, {"x": 1.927, "y": -0.363, "cluster": 2}, {"x": -1.17, "y": 0.333, "cluster": 3}, {"x": 0.384, "y": -0.462, "cluster": 1}, {"x": 1.869, "y": 0.72, "cluster": 2}, {"x": 0.224, "y": -0.553, "cluster": 1}, {"x": -1.951, "y": -0.248, "cluster": 3}, {"x": -0.679, "y": 0.038, "cluster": 1}, {"x": 1.516, "y": -0.04, "cluster": 2}, {"x": 0.285, "y": 1.155, "cluster": 1}, {"x": 2.873, "y": 0.275, "cluster": 2}, {"x": 0.713, "y": 0.405, "cluster": 1}, {"x": -0.218, "y": 0.739, "cluster": 1}, {"x": 1.199, "y": 0.505, "cluster": 2}, {"x": 0.404, "y": -2.9, "cluster": 1}, {"x": 0.599, "y": -0.162, "cluster": 1}, {"x": 2.016, "y": -0.112, "cluster": 2}, {"x": -2.773, "y": 0.793, "cluster": 3}, {"x": -0.098, "y": 0.287, "cluster": 1}, {"x": 0.086, "y": -2.837, "cluster": 1}, {"x": 2.078, "y": -0.63, "cluster": 2}, {"x": 2.721, "y": 0.348, "cluster": 2}, {"x": -2.098, "y": 2.07, "cluster": 3}, {"x": 1.772, "y": 0.688, "cluster": 2}, {"x": 0.705, "y": 1.592, "cluster": 1}, {"x": 1.373, "y": -0.252, "cluster": 2}, {"x": 0.646, "y": 0.628, "cluster": 1}, {"x": 2.871, "y": 0.119, "cluster": 2}, {"x": -0.676, "y": 1.284, "cluster": 1}, {"x": -3.287, "y": 0.05, "cluster": 3}, {"x": 0.431, "y": 0.45, "cluster": 1}, {"x": 2.083, "y": 0.025, "cluster": 2}, {"x": 0.635, "y": -0.238, "cluster": 1}, {"x": 0.082, "y": 0.701, "cluster": 1}, {"x": -0.051, "y": 0.717, "cluster": 1}, {"x": -1.428, "y": -0.106, "cluster": 3}, {"x": 1.778, "y": 0.259, "cluster": 2}, {"x": -3.866, "y": -1.633, "cluster": 3}, {"x": -1.034, "y": -0.1, "cluster": 3}, {"x": 2.019, "y": 0.375, "cluster": 2}, {"x": 2.621, "y": -0.382, "cluster": 2}, {"x": -1.204, "y": -1.58, "cluster": 3}, {"x": -1.168, "y": -0.289, "cluster": 3}, {"x": -2.532, "y": -0.65, "cluster": 3}, {"x": 0.189, "y": -0.232, "cluster": 1}, {"x": -0.929, "y": -0.523, "cluster": 1}, {"x": -0.557, "y": 0.081, "cluster": 1}, {"x": -1.287, "y": 0.25, "cluster": 3}, {"x": 0.313, "y": -0.784, "cluster": 1}, {"x": 1.839, "y": -0.684, "cluster": 2}, {"x": 0.918, "y": 0.697, "cluster": 2}, {"x": -0.528, "y": -0.831, "cluster": 1}, {"x": -1.665, "y": 0.138, "cluster": 3}]};
+const AZ='#378ADD',VE='#1D9E75',NA='#D85A30',MO='#7F77DD';
+const DC={Infraestructura:NA,Plataformas:VE,'Personal adm.':MO,Trámites:AZ};
+const CC={1:AZ,2:VE,3:NA};
+const SC={Segundo:AZ,Cuarto:VE,Sexto:NA};
+const CF={responsive:true,displayModeBar:false};
+const DMS=['Infraestructura','Plataformas','Personal adm.','Trámites'];
+const SMS=['Segundo','Cuarto','Sexto'];
+
+function gp(id,el){
+  document.querySelectorAll('.dash-page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.dash-tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('p'+id).classList.add('on');
+  el.classList.add('on');
+}
+
+// Cards
+const cv=[
+  {l:'Estudiantes',v:D.n,c:AZ},
+  {l:'Infraestructura',v:D.desc.Infraestructura.media,c:NA},
+  {l:'Plataformas',v:D.desc.Plataformas.media,c:VE},
+  {l:'Personal adm.',v:D.desc['Personal adm.'].media,c:MO},
+  {l:'Trámites',v:D.desc.Trámites.media,c:AZ}
+];
+document.getElementById('cards').innerHTML=cv.map(c=>
+  `<div class="dash-card" style="--c:${c.c}">
+     <div class="v">${c.v}</div><div class="l">${c.l}</div></div>`).join('');
+
+// Medias
+Plotly.newPlot('c-med',[{type:'bar',x:DMS,y:DMS.map(d=>D.desc[d].media),
+  marker:{color:DMS.map(d=>DC[d])},text:DMS.map(d=>D.desc[d].media),textposition:'outside'}],
+  {shapes:[{type:'line',x0:-.5,x1:3.5,y0:3,y1:3,line:{dash:'dash',color:'gray'}}],
+    yaxis:{range:[0,5.5],title:'Media'},height:300,margin:{t:10,b:40}},CF);
+
+// Alpha
+const ad=Object.keys(D.alphas);
+Plotly.newPlot('c-alp',[{type:'bar',orientation:'h',y:ad,x:ad.map(d=>D.alphas[d]),
+  marker:{color:ad.map(d=>D.alphas[d]>=0.9?VE:D.alphas[d]>=0.8?'#5DCAA5':'#EF9F27')},
+  text:ad.map(d=>D.alphas[d]),textposition:'outside'}],
+  {shapes:[{type:'line',y0:-.5,y1:3.5,x0:.7,x1:.7,line:{dash:'dash',color:'red'}}],
+    xaxis:{range:[0,1.1]},height:300,margin:{t:10,l:120}},CF);
+
+// Correlaciones
+const zC=DMS.map(r=>DMS.map(c=>D.corr[r][c]));
+Plotly.newPlot('c-cor',[{type:'heatmap',z:zC,x:DMS,y:DMS,
+  colorscale:[[0,'#D85A30'],[.5,'white'],[1,'#378ADD']],zmin:-1,zmax:1,
+  text:zC.map(r=>r.map(v=>v.toFixed(2))),texttemplate:'%{text}'}],
+  {height:300,margin:{t:10,b:80,l:110}},CF);
+
+// Heatmap semestre
+const zS=SMS.map(s=>{const r=D.hm_data.find(x=>x.semestre===s)||{};return DMS.map(d=>r[d]||0)});
+Plotly.newPlot('c-hsem',[{type:'heatmap',z:zS,x:DMS,y:SMS,
+  colorscale:[[0,'#D85A30'],[.5,'#F5EDD8'],[1,'#1D9E75']],zmin:1,zmax:5,
+  text:zS.map(r=>r.map(v=>v.toFixed(2))),texttemplate:'<b>%{text}</b>'}],
+  {height:300,margin:{t:10,b:80,l:80}},CF);
+
+// Ítems
+function ri(){
+  const dim=document.getElementById('sel').value;
+  const its=D.items_data[dim];
+  const lbs=its.map(i=>i.item);
+  Plotly.newPlot('c-div',[
+    {type:'bar',orientation:'h',name:'Insatisfecho',y:lbs,x:its.map(i=>-i.neg),marker:{color:NA}},
+    {type:'bar',orientation:'h',name:'Neutral',y:lbs,x:its.map(i=>i.neu),marker:{color:'#D0CFC8'}},
+    {type:'bar',orientation:'h',name:'Satisfecho',y:lbs,x:its.map(i=>i.pos),marker:{color:VE}}
+  ],{barmode:'relative',
+    xaxis:{tickvals:[-100,-50,0,50,100],ticktext:['100%','50%','0%','50%','100%'],range:[-105,105]},
+    shapes:[{type:'line',x0:0,x1:0,y0:-.5,y1:lbs.length-.5,line:{color:'gray'}}],
+    height:80+lbs.length*38,margin:{t:10,l:160},legend:{orientation:'h',y:-0.15}},CF);
+  Plotly.newPlot('c-dot',[{type:'scatter',mode:'markers+text',
+    x:its.map(i=>i.media),y:lbs,text:its.map(i=>i.media.toFixed(2)),textposition:'middle right',
+    marker:{color:its.map(i=>i.media),
+      colorscale:[[0,NA],[.5,'#F5EDD8'],[1,VE]],cmin:1,cmax:5,size:14}}],
+    {xaxis:{range:[1,5.8],title:'Media (1–5)'},
+      shapes:[{type:'line',x0:3,x1:3,y0:-.5,y1:lbs.length-.5,line:{dash:'dash',color:'gray'}}],
+      height:80+lbs.length*38,margin:{t:10,l:160}},CF);
+}
+ri();
+
+// Semestre
+Plotly.newPlot('c-sbar',SMS.map(s=>{
+  const r=D.sem_data.find(x=>x.semestre===s)||{};
+  return {type:'bar',name:s,x:DMS,y:DMS.map(d=>r[d]||0),marker:{color:SC[s]}};
+}),{barmode:'group',
+  shapes:[{type:'line',x0:-.5,x1:3.5,y0:3,y1:3,line:{dash:'dash',color:'gray'}}],
+  yaxis:{range:[0,5.3],title:'Media'},height:360,margin:{t:10}},CF);
+
+const s2=D.sem_data.find(r=>r.semestre==='Segundo')||{};
+const s6=D.sem_data.find(r=>r.semestre==='Sexto')||{};
+document.getElementById('ins-s').innerHTML=
+  `<b>Hallazgo clave:</b> La satisfacción cae progresivamente por semestre.
+   Brecha más pronunciada en <b>Infraestructura</b> (2do: ${s2.Infraestructura} vs 6to: ${s6.Infraestructura})
+   y <b>Personal adm.</b> (2do: ${s2['Personal adm.']} vs 6to: ${s6['Personal adm.']}).`;
+
+// Clúster perfil
+Plotly.newPlot('c-prf',D.perf_data.map(p=>{
+  return {type:'scatter',mode:'lines+markers+text',name:'Clúster '+p.cluster,
+    x:DMS,y:DMS.map(d=>p[d]),text:DMS.map(d=>p[d]),textposition:'top center',
+    line:{color:CC[p.cluster],width:2.5},marker:{color:CC[p.cluster],size:10}};
+}),{shapes:[{type:'line',x0:0,x1:3,y0:3,y1:3,line:{dash:'dash',color:'gray'}}],
+  yaxis:{range:[1,5.5],title:'Media'},height:340,margin:{t:10}},CF);
+
+// Heatmap clúster
+const zCL=D.perf_data.map(p=>DMS.map(d=>p[d]));
+Plotly.newPlot('c-hcl',[{type:'heatmap',z:zCL,x:DMS,y:D.perf_data.map(p=>'Cl. '+p.cluster),
+  colorscale:[[0,'#D85A30'],[.5,'#F5EDD8'],[1,'#1D9E75']],zmin:1,zmax:5,
+  text:zCL.map(r=>r.map(v=>v.toFixed(2))),texttemplate:'<b>%{text}</b>'}],
+  {height:340,margin:{t:10,b:80,l:70}},CF);
+
+// Composición
+Plotly.newPlot('c-cmp',SMS.map(s=>{
+  return {type:'bar',name:s,x:[1,2,3].map(c=>'Cl. '+c),
+    y:[1,2,3].map(c=>(D.comp_data.find(r=>r.cluster===c&&r.semestre===s)||{pct:0}).pct),
+    text:[1,2,3].map(c=>{
+      const v=(D.comp_data.find(r=>r.cluster===c&&r.semestre===s)||{pct:0}).pct;
+      return v>=8?v+'%':'';}),
+    textposition:'inside',marker:{color:SC[s]}};
+}),{barmode:'stack',yaxis:{title:'%',range:[0,105]},height:340,margin:{t:10}},CF);
+
+// Biplot
+Plotly.newPlot('c-pca',[1,2,3].map(c=>{
+  const pts=D.pca_data.filter(p=>p.cluster===c);
+  return {type:'scatter',mode:'markers',name:'Cl. '+c,
+    x:pts.map(p=>p.x),y:pts.map(p=>p.y),
+    marker:{color:CC[c],size:8,opacity:.75}};
+}),{xaxis:{title:'PC1'},yaxis:{title:'PC2'},height:340,margin:{t:10}},CF);
+
+const wr=D.perf_data.reduce((a,b)=>a['Media global']<b['Media global']?a:b);
+const bt=D.perf_data.reduce((a,b)=>a['Media global']>b['Media global']?a:b);
+document.getElementById('ins-c').innerHTML=
+  `<b>Hallazgo clave:</b> 3 perfiles identificados.
+   <b>Clúster ${bt.cluster}</b> (n=${bt.n}) = más satisfecho (M=${bt['Media global']}).
+   <b>Clúster ${wr.cluster}</b> (n=${wr.n}) = más crítico (M=${wr['Media global']}),
+   con valores bajos en <b>Personal adm. (${wr['Personal adm.']})</b>
+   e <b>Infraestructura (${wr.Infraestructura})</b>. Silueta: <b>${D.sil}</b>.`;
+
+// Global
+const all=[];
+Object.entries(D.items_data).forEach(([dim,its])=>its.forEach(i=>all.push({...i,dim})));
+all.sort((a,b)=>a.media-b.media);
+Plotly.newPlot('c-glb',[{type:'scatter',mode:'markers',
+  x:all.map(i=>i.media),y:all.map(i=>i.item),
+  marker:{color:all.map(i=>DC[i.dim]),size:12},
+  text:all.map(i=>`${i.item} (${i.dim}): ${i.media}`),hoverinfo:'text'}],
+  {shapes:[{type:'line',x0:3,x1:3,y0:-.5,y1:all.length-.5,line:{dash:'dash',color:'gray'}}],
+    xaxis:{range:[1,5.5],title:'Media (1–5)'},
+    height:900,margin:{t:10,l:200,b:50}},CF);
+</script>
